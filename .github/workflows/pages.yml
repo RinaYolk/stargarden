@@ -1,4 +1,4 @@
-name: Deploy StarGarden to Pages
+name: Publish StarGarden site
 
 on:
   workflow_dispatch:
@@ -6,41 +6,31 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: publish-site
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Prepare site files
         run: |
-          curl -L --fail --retry 3 -o site.zip "https://aka.doubaocdn.com/s/8AkVpjJP9q"
-          mkdir -p public
-          unzip -o site.zip index.html -d public
-          ls -lh public
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/site.zip" "https://aka.doubaocdn.com/s/8AkVpjJP9q"
+          mkdir -p "$RUNNER_TEMP/site"
+          unzip -o "$RUNNER_TEMP/site.zip" index.html -d "$RUNNER_TEMP/site"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+          ls -lh "$RUNNER_TEMP/site"
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages branch
+        run: |
+          cd "$RUNNER_TEMP/site"
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish StarGarden site"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git push --force origin gh-pages
